@@ -20,24 +20,14 @@ var (
 	ErrInvalidAppName = errors.New("invalid application name")
 )
 
-// ResolvePath chooses the config file to use.
-//
-// When explicitPath is non-empty, it is returned unchanged. It takes
-// precedence over default discovery; existence and readability are checked
-// later by Load.
-//
-// Otherwise, ResolvePath searches relative to the process's current working
-// directory, in these locations:
-//
-//   - ./{appName}.toml
-//   - ./.config/{appName}.toml
-//
-// It returns the sole file found. It returns ErrNoConfigFile if neither exists
-// and ErrMultipleConfigFiles if both exist. Existing candidates must be
-// regular files (symbolic links to regular files are accepted).
-func ResolvePath(appName string, explicitPath string) (string, error) {
-	if explicitPath != "" {
-		return explicitPath, nil
+// resolvePath chooses the config file to use: path itself when it is non-nil,
+// otherwise the sole default file for appName. See Load for the rules.
+func resolvePath(appName string, path *string) (string, error) {
+	if path != nil {
+		if *path == "" {
+			return "", errors.New("config path is empty")
+		}
+		return *path, nil
 	}
 
 	if appName == "" || appName == "." || appName == ".." ||

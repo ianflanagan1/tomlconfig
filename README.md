@@ -4,8 +4,9 @@ A small Go module for locating and loading an application's local TOML
 configuration file.
 
 The module deliberately does **not** own application configuration schemas,
-default values, or business validation. Each importing application defines a
-typed Go struct and validates the resulting value itself.
+default values, or business validation. Each importing application supplies a
+parse function that turns the decoded TOML into its own config type, checking
+it as it goes.
 
 ## Requirements
 
@@ -19,50 +20,51 @@ go get github.com/ianflanagan1/config-reader
 
 ## Usage
 
-Define the schema in the importing application:
+Define the parser in the importing application. It receives the decoded TOML
+as `configreader.Data` (a `map[string]any`) and returns the app's config or an
+error:
 
 ```go
 package appconfig
 
-import "errors"
+import (
+    "errors"
+
+    configreader "github.com/ianflanagan1/config-reader"
+)
 
 type Config struct {
-    Database Database `toml:"database"`
+    Host string
 }
 
-type Database struct {
-    Host string `toml:"host"`
-    Port int    `toml:"port"`
-}
-
-func (c Config) Validate() error {
-    if c.Database.Host == "" {
-        return errors.New("database.host is required")
+func Parse(data configreader.Data) (Config, error) {
+    host, ok := data["host"].(string)
+    if !ok || host == "" {
+        return Config{}, errors.New("host must be a non-empty string")
     }
-    if c.Database.Port < 1 || c.Database.Port > 65535 {
-        return errors.New("database.port must be between 1 and 65535")
-    }
-    return nil
+    return Config{Host: host}, nil
 }
 ```
 
-Resolve the path and load once during startup:
+Load once during startup. Pass the path the user gave, or `nil` when they gave
+none, to use the default files:
 
 ```go
-configPath := flag.String("config", "", "Path to the TOML config file")
-flag.Parse()
-
-path, err := configreader.ResolvePath("myapp", *configPath)
-if err != nil {
+var configFlag string
+flagSet.StringVar(&configFlag, "config", "", "Path to the TOML config file")
+if err := flagSet.Parse(arguments); err != nil {
     return err
 }
 
-cfg, err := configreader.Load[appconfig.Config](path)
-if err != nil {
-    return err
-}
+var configPath *string // nil unless --config was passed
+flagSet.Visit(func(f *flag.Flag) {
+    if f.Name == "config" {
+        configPath = &configFlag
+    }
+})
 
-if err := cfg.Validate(); err != nil {
+cfg, err := configreader.Load("myapp", configPath, appconfig.Parse)
+if err != nil {
     return err
 }
 
@@ -71,36 +73,33 @@ if err := cfg.Validate(); err != nil {
 
 ## File discovery
 
-When the explicit path passed to `ResolvePath` is non-empty, it is returned
-unchanged and takes precedence over default discovery. The file is opened by
-`Load`; an invalid or unreadable explicit path therefore produces an error
-rather than falling back to a default.
+When the path passed to `Load` is non-nil, `Load` reads that file and skips
+default discovery. An empty path is an error, and so is a file that can't be
+read: neither falls back to the defaults.
 
-When no explicit path is provided, discovery is relative to the process's
-current working directory and checks these two locations:
+When the path is `nil`, discovery is relative to the process's current working
+directory and checks these two locations:
 
 1. `./{appName}.toml`
 2. `./.config/{appName}.toml`
 
-Exactly one must exist. If neither exists, `ResolvePath` returns an error that
-matches `configreader.ErrNoConfigFile`. If both exist, it returns an error that
-matches `configreader.ErrMultipleConfigFiles`. Existing candidates must be
-regular files; symbolic links to regular files are accepted.
+Exactly one must exist. If neither exists, `Load` returns an error that matches
+`configreader.ErrNoConfigFile`. If both exist, it returns an error that matches
+`configreader.ErrMultipleConfigFiles`. Existing candidates must be regular
+files; symbolic links to regular files are accepted.
 
 `appName` must be a single filename component, without a path separator. Do
-not include the `.toml` extension.
+not include the `.toml` extension; otherwise `Load` returns an error that
+matches `configreader.ErrInvalidAppName`.
 
 ## Decoding and validation
 
-`Load[T]` reads and parses the file once, decoding it into the supplied type.
-Unknown TOML fields are rejected to catch misspellings and stale keys. The
-application remains responsible for checking required values, ranges, valid
-combinations, and application-specific defaults.
-
-For example, a plain Go `string` field that is absent from TOML has its zero
-value (`""`). `Load` does not infer that a field is required merely because it
-is present in the struct. Enforce required fields in the app's `Validate`
-method or another app-owned validation function.
+`Load` reads and decodes the file once and hands the result to the parse
+function. Every key in the file reaches the parser, and `Load` itself doesn't
+reject unknown keys, so a parser that only reads the keys it knows ignores
+misspellings and stale keys. The application remains responsible for required
+values, ranges, valid combinations, and application-specific defaults. A key
+missing from the file is simply absent from `Data`.
 
 ## Example importer
 

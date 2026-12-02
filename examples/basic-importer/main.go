@@ -16,8 +16,8 @@ func run(arguments []string, stdout io.Writer) error {
 	// Flags
 	flagSet := flag.NewFlagSet(appName, flag.ContinueOnError)
 
-	var specifiedConfigPath string
-	flagSet.StringVar(&specifiedConfigPath, "config", "", "Path to the TOML configuration file")
+	var configFlag string
+	flagSet.StringVar(&configFlag, "config", "", "Path to the TOML configuration file")
 
 	if err := flagSet.Parse(arguments); err != nil {
 		return err
@@ -26,21 +26,24 @@ func run(arguments []string, stdout io.Writer) error {
 		return fmt.Errorf("unexpected positional arguments: %v", flagSet.Args())
 	}
 
-	// Config
-	specifiedConfigPath, err := configreader.ResolvePath(appName, specifiedConfigPath)
-	if err != nil {
-		return err
-	}
+	// nil unless --config was passed, so Load uses the default files.
+	// Visit calls its function only for flags that were set.
+	var specifiedConfigPath *string
+	flagSet.Visit(func(f *flag.Flag) {
+		if f.Name == "config" {
+			specifiedConfigPath = &configFlag
+		}
+	})
 
-	effectiveConfig, err := configreader.Load(specifiedConfigPath, config.Parse)
+	// Config
+	effectiveConfig, err := configreader.Load(appName, specifiedConfigPath, config.Parse)
 	if err != nil {
 		return err
 	}
 
 	_, err = fmt.Fprintf(
 		stdout,
-		"Loaded %q: server=%s:%d log-level=%s\n",
-		specifiedConfigPath,
+		"Loaded config: server=%s:%d log-level=%s\n",
 		effectiveConfig.Server().Host(),
 		effectiveConfig.Server().Port(),
 		effectiveConfig.Log().Level(),
