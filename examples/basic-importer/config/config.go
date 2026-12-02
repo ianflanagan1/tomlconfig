@@ -3,10 +3,9 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
-	"github.com/ianflanagan1/config-reader"
+	configreader "github.com/ianflanagan1/config-reader"
 )
 
 type Config struct {
@@ -28,12 +27,12 @@ type Port int
 type LogLevel string
 
 func Parse(data configreader.Data) (Config, error) {
-	serverData, err := section(data, "server")
+	serverData, err := data.Table("server")
 	if err != nil {
 		return Config{}, err
 	}
 
-	logData, err := section(data, "log")
+	logData, err := data.Table("log")
 	if err != nil {
 		return Config{}, err
 	}
@@ -54,29 +53,15 @@ func Parse(data configreader.Data) (Config, error) {
 	}, nil
 }
 
-func section(data configreader.Data, name string) (configreader.Data, error) {
-	value, exists := data[name]
-	if !exists {
-		return nil, fmt.Errorf("%s section is required", name)
-	}
-
-	sectionData, ok := value.(map[string]any)
-	if !ok {
-		return nil, fmt.Errorf("%s must be a TOML table", name)
-	}
-
-	return configreader.Data(sectionData), nil
-}
-
 func parseServer(data configreader.Data) (Server, error) {
-	hostValue, ok := data["host"].(string)
-	if !ok {
-		return Server{}, errors.New("server.host must be a string")
+	hostValue, err := data.String("host")
+	if err != nil {
+		return Server{}, err
 	}
 
-	portValue, ok := data["port"].(int64)
-	if !ok {
-		return Server{}, errors.New("server.port must be an integer")
+	portValue, err := data.Int("port")
+	if err != nil {
+		return Server{}, err
 	}
 
 	host, err := parseHost(hostValue)
@@ -84,7 +69,7 @@ func parseServer(data configreader.Data) (Server, error) {
 		return Server{}, err
 	}
 
-	port, err := parsePort(int(portValue))
+	port, err := parsePort(portValue)
 	if err != nil {
 		return Server{}, err
 	}
@@ -96,9 +81,9 @@ func parseServer(data configreader.Data) (Server, error) {
 }
 
 func parseLog(data configreader.Data) (Log, error) {
-	levelValue, ok := data["level"].(string)
-	if !ok {
-		return Log{}, errors.New("log.level must be a string")
+	levelValue, err := data.String("level")
+	if err != nil {
+		return Log{}, err
 	}
 
 	level, err := parseLogLevel(levelValue)

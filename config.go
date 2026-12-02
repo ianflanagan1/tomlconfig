@@ -7,12 +7,11 @@ package configreader
 import (
 	"fmt"
 	"os"
-
-	"github.com/pelletier/go-toml/v2"
 )
 
-// Data is a decoded TOML document, as handed to an application's parser.
-type Data map[string]any
+// ParseFunc turns a decoded TOML document into an application's config. It
+// returns an error for any missing or invalid value, and does no I/O.
+type ParseFunc[T any] func(Data) (T, error)
 
 // Load finds the application's TOML config file, decodes it and returns what
 // parse makes of it.
@@ -28,7 +27,7 @@ type Data map[string]any
 // single filename component without an extension.
 //
 // Every error that concerns a file names it.
-func Load[T any](appName string, path *string, parse func(Data) (T, error)) (T, error) {
+func Load[T any](appName string, path *string, parse ParseFunc[T]) (T, error) {
 	var result T
 
 	resolved, err := resolvePath(appName, path)
@@ -36,24 +35,24 @@ func Load[T any](appName string, path *string, parse func(Data) (T, error)) (T, 
 		return result, err
 	}
 
-	file, err := os.Open(resolved)
+	contents, err := os.ReadFile(resolved)
 	if err != nil {
-		return result, fmt.Errorf("open TOML config file %q: %w", resolved, err)
+		return result, fmt.Errorf("read TOML config file %q: %w", resolved, err)
 	}
-	defer file.Close()
 
-	var data Data
-
-	decoder := toml.NewDecoder(file)
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&data); err != nil {
+	data, err := DataFromTOML(string(contents))
+	if err != nil {
 		return result, fmt.Errorf("decode TOML config file %q: %w", resolved, err)
 	}
 
 	result, err = parse(data)
 	if err != nil {
 		return result, fmt.Errorf("parse TOML config file %q: %w", resolved, err)
+	}
+
+	if err := data.checkAllRead(); err != nil {
+		var zero T
+		return zero, fmt.Errorf("check TOML config file %q: %w", resolved, err)
 	}
 
 	return result, nil

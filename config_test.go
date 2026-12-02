@@ -15,9 +15,9 @@ type testConfig struct {
 }
 
 func parseTestConfig(data configreader.Data) (testConfig, error) {
-	name, ok := data["name"].(string)
-	if !ok {
-		return testConfig{}, errors.New("name must be a string")
+	name, err := data.String("name")
+	if err != nil {
+		return testConfig{}, err
 	}
 	return testConfig{Name: name}, nil
 }
@@ -176,5 +176,127 @@ func TestAParseFailureIsReturnedWithTheFilePath(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), path) {
 		t.Fatalf("Load() error = %q, want it to name %q", err, path)
+	}
+}
+
+type testServer struct {
+	Host string
+}
+
+func parseTestServer(data configreader.Data) (testServer, error) {
+	server, err := data.Table("server")
+	if err != nil {
+		return testServer{}, err
+	}
+	host, err := server.String("host")
+	if err != nil {
+		return testServer{}, err
+	}
+	return testServer{Host: host}, nil
+}
+
+func TestUnknownKeys(t *testing.T) {
+	tests := []struct {
+		name      string
+		contents  string
+		wantInErr string
+	}{
+		{
+			name:      "a top-level key the parser never reads is rejected",
+			contents:  "stale = 1\n[server]\nhost = \"localhost\"\n",
+			wantInErr: "stale: unknown key",
+		},
+		{
+			name:      "a key inside a table is named by its full path",
+			contents:  "[server]\nhost = \"localhost\"\nprot = 8080\n",
+			wantInErr: "server.prot: unknown key",
+		},
+		{
+			name:      "a table the parser never reads is rejected as a whole",
+			contents:  "[server]\nhost = \"localhost\"\n[legacy]\nmode = \"old\"\n",
+			wantInErr: "legacy: unknown key",
+		},
+		{
+			name:      "every unknown key is named, in order",
+			contents:  "zeta = 1\nalpha = 2\n[server]\nhost = \"localhost\"\n",
+			wantInErr: "alpha, zeta: unknown key",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := inTempDir(t, nil)
+			path := filepath.Join(dir, "app.toml")
+			writeConfig(t, path, tt.contents)
+
+			_, err := configreader.Load("app", &path, parseTestServer)
+			if !errors.Is(err, configreader.ErrUnknownKey) {
+				t.Fatalf("Load() error = %v, want errors.Is(_, ErrUnknownKey)", err)
+			}
+			if !strings.Contains(err.Error(), tt.wantInErr) {
+				t.Fatalf("Load() error = %q, want it to contain %q", err, tt.wantInErr)
+			}
+			if !strings.Contains(err.Error(), path) {
+				t.Fatalf("Load() error = %q, want it to name %q", err, path)
+			}
+		})
+	}
+}
+
+func TestAFileWhoseEveryKeyIsReadIsAccepted(t *testing.T) {
+	dir := inTempDir(t, nil)
+	path := filepath.Join(dir, "app.toml")
+	writeConfig(t, path, "[server]\nhost = \"localhost\"\n")
+
+	got, err := configreader.Load("app", &path, parseTestServer)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if got.Host != "localhost" {
+		t.Fatalf("Load() host = %q, want %q", got.Host, "localhost")
+	}
+}
+
+func parseTestServers(data configreader.Data) ([]testServer, error) {
+	tables, err := data.Tables("servers")
+	if err != nil {
+		return nil, err
+	}
+	servers := make([]testServer, 0, len(tables))
+	for _, table := range tables {
+		host, err := table.String("host")
+		if err != nil {
+			return nil, err
+		}
+		servers = append(servers, testServer{Host: host})
+	}
+	return servers, nil
+}
+
+func TestAnUnknownKeyInAnArrayOfTablesIsNamedByItsIndex(t *testing.T) {
+	dir := inTempDir(t, nil)
+	path := filepath.Join(dir, "app.toml")
+	writeConfig(t, path, "[[servers]]\nhost = \"a\"\n[[servers]]\nhost = \"b\"\nprot = 1\n")
+
+	_, err := configreader.Load("app", &path, parseTestServers)
+	if !errors.Is(err, configreader.ErrUnknownKey) {
+		t.Fatalf("Load() error = %v, want errors.Is(_, ErrUnknownKey)", err)
+	}
+	if !strings.Contains(err.Error(), "servers[1].prot: unknown key") {
+		t.Fatalf("Load() error = %q, want it to name servers[1].prot", err)
+	}
+}
+
+func TestAnArrayOfTablesWhoseEveryKeyIsReadIsAccepted(t *testing.T) {
+	dir := inTempDir(t, nil)
+	path := filepath.Join(dir, "app.toml")
+	writeConfig(t, path, "[[servers]]\nhost = \"a\"\n[[servers]]\nhost = \"b\"\n")
+
+	got, err := configreader.Load("app", &path, parseTestServers)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if len(got) != 2 || got[0].Host != "a" || got[1].Host != "b" {
+		t.Fatalf("Load() = %+v, want hosts a and b", got)
 	}
 }
