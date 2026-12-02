@@ -1,4 +1,4 @@
-package configreader
+package tomlconfig
 
 import (
 	"errors"
@@ -9,11 +9,11 @@ import (
 )
 
 var (
-	// ErrNoConfigFile indicates that neither default config file was found.
-	ErrNoConfigFile = errors.New("no config file found")
+	// ErrNoFile indicates that neither default config file was found.
+	ErrNoFile = errors.New("no config file found")
 
-	// ErrMultipleConfigFiles indicates that both default config files exist.
-	ErrMultipleConfigFiles = errors.New("multiple config files found")
+	// ErrMultipleFiles indicates that both default config files exist.
+	ErrMultipleFiles = errors.New("multiple config files found")
 
 	// ErrInvalidAppName indicates that appName cannot safely be used as a
 	// filename component for default config discovery.
@@ -60,10 +60,10 @@ func resolvePath(appName string, path *string) (string, error) {
 
 	switch len(existing) {
 	case 0:
-		return "", fmt.Errorf("%w for application %q (checked %q and %q)", ErrNoConfigFile, appName, candidates[0], candidates[1])
+		return "", fmt.Errorf("%w for application %q (checked %q and %q)", ErrNoFile, appName, candidates[0], candidates[1])
 	case 1:
 		return existing[0], nil
 	default:
-		return "", fmt.Errorf("%w for application %q: %q and %q", ErrMultipleConfigFiles, appName, existing[0], existing[1])
+		return "", fmt.Errorf("%w for application %q: %q and %q", ErrMultipleFiles, appName, existing[0], existing[1])
 	}
 }

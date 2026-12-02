@@ -1,4 +1,4 @@
-package configreader
+package tomlconfig
 
 import (
 	"errors"

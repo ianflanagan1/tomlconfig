@@ -1,8 +1,8 @@
-// Package configreader locates and loads application-owned TOML configuration.
+// Package tomlconfig locates and loads application-owned TOML configuration.
 //
 // Applications define their own parsing rules. This package handles file
 // discovery, file I/O, TOML decoding, and supplying decoded data to the parser.
-package configreader
+package tomlconfig
 
 import (
 	"fmt"
@@ -22,8 +22,8 @@ type ParseFunc[T any] func(Data) (T, error)
 //
 // When path is nil, Load looks relative to the process's current working
 // directory for ./{appName}.toml and ./.config/{appName}.toml, and reads the
-// one that exists. It returns ErrNoConfigFile if neither exists,
-// ErrMultipleConfigFiles if both do, and ErrInvalidAppName if appName isn't a
+// one that exists. It returns ErrNoFile if neither exists,
+// ErrMultipleFiles if both do, and ErrInvalidAppName if appName isn't a
 // single filename component without an extension.
 //
 // Every error that concerns a file names it.

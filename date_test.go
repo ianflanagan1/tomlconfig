@@ -1,15 +1,15 @@
-package configreader_test
+package tomlconfig_test
 
 import (
 	"errors"
 	"testing"
 	"time"
 
-	configreader "github.com/ianflanagan1/config-reader"
+	tomlconfig "github.com/ianflanagan1/toml-config"
 )
 
 func TestADateIsMadeFromItsParts(t *testing.T) {
-	got, err := configreader.DateFromParts(2024, time.February, 29)
+	got, err := tomlconfig.DateFromParts(2024, time.February, 29)
 	if err != nil {
 		t.Fatalf("DateFromParts() error = %v", err)
 	}
@@ -19,11 +19,11 @@ func TestADateIsMadeFromItsParts(t *testing.T) {
 }
 
 func TestDatesFromTheSamePartsAreEqual(t *testing.T) {
-	first, err := configreader.DateFromParts(2026, time.December, 25)
+	first, err := tomlconfig.DateFromParts(2026, time.December, 25)
 	if err != nil {
 		t.Fatalf("DateFromParts() error = %v", err)
 	}
-	second, err := configreader.DateFromParts(2026, time.December, 25)
+	second, err := tomlconfig.DateFromParts(2026, time.December, 25)
 	if err != nil {
 		t.Fatalf("DateFromParts() error = %v", err)
 	}
@@ -50,8 +50,8 @@ func TestPartsThatNameNoCalendarDateAreErrInvalidDate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := configreader.DateFromParts(tt.year, tt.month, tt.day)
-			if !errors.Is(err, configreader.ErrInvalidDate) {
+			_, err := tomlconfig.DateFromParts(tt.year, tt.month, tt.day)
+			if !errors.Is(err, tomlconfig.ErrInvalidDate) {
 				t.Fatalf("DateFromParts() error = %v, want errors.Is(_, ErrInvalidDate)", err)
 			}
 		})

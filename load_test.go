@@ -1,4 +1,4 @@
-package configreader_test
+package tomlconfig_test
 
 import (
 	"errors"
@@ -7,14 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	configreader "github.com/ianflanagan1/config-reader"
+	tomlconfig "github.com/ianflanagan1/toml-config"
 )
 
 type testConfig struct {
 	Name string
 }
 
-func parseTestConfig(data configreader.Data) (testConfig, error) {
+func parseTestConfig(data tomlconfig.Data) (testConfig, error) {
 	name, err := data.String("name")
 	if err != nil {
 		return testConfig{}, err
@@ -62,7 +62,7 @@ func writeConfig(t *testing.T, path string, contents string) {
 func TestWithoutAPathTheRootLevelDefaultFileIsLoaded(t *testing.T) {
 	inTempDir(t, map[string]string{"app.toml": "root"})
 
-	got, err := configreader.Load("app", nil, parseTestConfig)
+	got, err := tomlconfig.Load("app", nil, parseTestConfig)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
@@ -74,7 +74,7 @@ func TestWithoutAPathTheRootLevelDefaultFileIsLoaded(t *testing.T) {
 func TestWithoutAPathTheDotConfigDefaultFileIsLoaded(t *testing.T) {
 	inTempDir(t, map[string]string{filepath.Join(".config", "app.toml"): "dot-config"})
 
-	got, err := configreader.Load("app", nil, parseTestConfig)
+	got, err := tomlconfig.Load("app", nil, parseTestConfig)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
@@ -91,7 +91,7 @@ func TestAGivenPathIsLoadedInsteadOfTheDefaultFiles(t *testing.T) {
 	path := filepath.Join(dir, "custom", "location.toml")
 	writeConfig(t, path, "name = \"custom\"\n")
 
-	got, err := configreader.Load("app", &path, parseTestConfig)
+	got, err := tomlconfig.Load("app", &path, parseTestConfig)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
@@ -104,7 +104,7 @@ func TestAGivenEmptyPathIsAnErrorRatherThanARequestForTheDefaults(t *testing.T) 
 	inTempDir(t, map[string]string{"app.toml": "root"})
 	path := ""
 
-	_, err := configreader.Load("app", &path, parseTestConfig)
+	_, err := tomlconfig.Load("app", &path, parseTestConfig)
 	if err == nil {
 		t.Fatal("Load() error = nil, want an error for an empty path")
 	}
@@ -114,7 +114,7 @@ func TestAGivenPathThatDoesNotExistIsAnErrorRatherThanFallingBackToTheDefaults(t
 	dir := inTempDir(t, map[string]string{"app.toml": "root"})
 	path := filepath.Join(dir, "missing.toml")
 
-	_, err := configreader.Load("app", &path, parseTestConfig)
+	_, err := tomlconfig.Load("app", &path, parseTestConfig)
 	if err == nil {
 		t.Fatal("Load() error = nil, want an error for a missing file")
 	}
@@ -128,28 +128,28 @@ func TestDefaultDiscoveryFailures(t *testing.T) {
 		wantErr error
 	}{
 		{
-			name:    "neither default file existing is ErrNoConfigFile",
+			name:    "neither default file existing is ErrNoFile",
 			appName: "app",
-			wantErr: configreader.ErrNoConfigFile,
+			wantErr: tomlconfig.ErrNoFile,
 		},
 		{
-			name: "both default files existing is ErrMultipleConfigFiles",
+			name: "both default files existing is ErrMultipleFiles",
 			files: map[string]string{
 				"app.toml":                           "root",
 				filepath.Join(".config", "app.toml"): "dot-config",
 			},
 			appName: "app",
-			wantErr: configreader.ErrMultipleConfigFiles,
+			wantErr: tomlconfig.ErrMultipleFiles,
 		},
 		{
 			name:    "an app name with a path separator is ErrInvalidAppName",
 			appName: "../app",
-			wantErr: configreader.ErrInvalidAppName,
+			wantErr: tomlconfig.ErrInvalidAppName,
 		},
 		{
 			name:    "an app name with a .toml extension is ErrInvalidAppName",
 			appName: "app.toml",
-			wantErr: configreader.ErrInvalidAppName,
+			wantErr: tomlconfig.ErrInvalidAppName,
 		},
 	}
 
@@ -157,7 +157,7 @@ func TestDefaultDiscoveryFailures(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			inTempDir(t, tt.files)
 
-			_, err := configreader.Load(tt.appName, nil, parseTestConfig)
+			_, err := tomlconfig.Load(tt.appName, nil, parseTestConfig)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("Load() error = %v, want errors.Is(_, %v)", err, tt.wantErr)
 			}
@@ -170,7 +170,7 @@ func TestAParseFailureIsReturnedWithTheFilePath(t *testing.T) {
 	path := filepath.Join(dir, "app.toml")
 	writeConfig(t, path, "name = 42\n")
 
-	_, err := configreader.Load("app", &path, parseTestConfig)
+	_, err := tomlconfig.Load("app", &path, parseTestConfig)
 	if err == nil {
 		t.Fatal("Load() error = nil, want a parse error")
 	}
@@ -183,7 +183,7 @@ type testServer struct {
 	Host string
 }
 
-func parseTestServer(data configreader.Data) (testServer, error) {
+func parseTestServer(data tomlconfig.Data) (testServer, error) {
 	server, err := data.Table("server")
 	if err != nil {
 		return testServer{}, err
@@ -229,8 +229,8 @@ func TestUnknownKeys(t *testing.T) {
 			path := filepath.Join(dir, "app.toml")
 			writeConfig(t, path, tt.contents)
 
-			_, err := configreader.Load("app", &path, parseTestServer)
-			if !errors.Is(err, configreader.ErrUnknownKey) {
+			_, err := tomlconfig.Load("app", &path, parseTestServer)
+			if !errors.Is(err, tomlconfig.ErrUnknownKey) {
 				t.Fatalf("Load() error = %v, want errors.Is(_, ErrUnknownKey)", err)
 			}
 			if !strings.Contains(err.Error(), tt.wantInErr) {
@@ -248,7 +248,7 @@ func TestAFileWhoseEveryKeyIsReadIsAccepted(t *testing.T) {
 	path := filepath.Join(dir, "app.toml")
 	writeConfig(t, path, "[server]\nhost = \"localhost\"\n")
 
-	got, err := configreader.Load("app", &path, parseTestServer)
+	got, err := tomlconfig.Load("app", &path, parseTestServer)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
@@ -257,7 +257,7 @@ func TestAFileWhoseEveryKeyIsReadIsAccepted(t *testing.T) {
 	}
 }
 
-func parseTestServers(data configreader.Data) ([]testServer, error) {
+func parseTestServers(data tomlconfig.Data) ([]testServer, error) {
 	tables, err := data.Tables("servers")
 	if err != nil {
 		return nil, err
@@ -278,8 +278,8 @@ func TestAnUnknownKeyInAnArrayOfTablesIsNamedByItsIndex(t *testing.T) {
 	path := filepath.Join(dir, "app.toml")
 	writeConfig(t, path, "[[servers]]\nhost = \"a\"\n[[servers]]\nhost = \"b\"\nprot = 1\n")
 
-	_, err := configreader.Load("app", &path, parseTestServers)
-	if !errors.Is(err, configreader.ErrUnknownKey) {
+	_, err := tomlconfig.Load("app", &path, parseTestServers)
+	if !errors.Is(err, tomlconfig.ErrUnknownKey) {
 		t.Fatalf("Load() error = %v, want errors.Is(_, ErrUnknownKey)", err)
 	}
 	if !strings.Contains(err.Error(), "servers[1].prot: unknown key") {
@@ -292,7 +292,7 @@ func TestAnArrayOfTablesWhoseEveryKeyIsReadIsAccepted(t *testing.T) {
 	path := filepath.Join(dir, "app.toml")
 	writeConfig(t, path, "[[servers]]\nhost = \"a\"\n[[servers]]\nhost = \"b\"\n")
 
-	got, err := configreader.Load("app", &path, parseTestServers)
+	got, err := tomlconfig.Load("app", &path, parseTestServers)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}

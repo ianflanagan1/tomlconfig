@@ -5,28 +5,46 @@ import (
 	"errors"
 	"strings"
 
-	configreader "github.com/ianflanagan1/config-reader"
+	tomlconfig "github.com/ianflanagan1/toml-config"
 )
 
+// Config is the basic-importer application's whole configuration.
 type Config struct {
-	server Server
-	log    Log
+	Server Server
+	Log    Log
 }
 
+// Server says where the application listens.
 type Server struct {
-	host Host
-	port Port
+	Host Host
+	Port Port
 }
 
+// Log says how the application logs.
 type Log struct {
-	level LogLevel
+	Level LogLevel
 }
 
+// Host is a non-blank host name or address.
 type Host string
+
+// Port is a TCP port, from 1 to 65535.
 type Port int
+
+// LogLevel is the least severe level of message that is logged.
 type LogLevel string
 
-func Parse(data configreader.Data) (Config, error) {
+// The log levels a config file may name.
+const (
+	LogLevelDebug LogLevel = "debug"
+	LogLevelInfo  LogLevel = "info"
+	LogLevelWarn  LogLevel = "warn"
+	LogLevelError LogLevel = "error"
+)
+
+// Parse is the application's tomlconfig.ParseFunc: it reads the [server] and
+// [log] tables and checks each value.
+func Parse(data tomlconfig.Data) (Config, error) {
 	serverData, err := data.Table("server")
 	if err != nil {
 		return Config{}, err
@@ -47,13 +65,22 @@ func Parse(data configreader.Data) (Config, error) {
 		return Config{}, err
 	}
 
-	return Config{
-		server: server,
-		log:    log,
-	}, nil
+	return newConfig(server, log), nil
 }
 
-func parseServer(data configreader.Data) (Server, error) {
+func newConfig(server Server, log Log) Config {
+	return Config{Server: server, Log: log}
+}
+
+func newServer(host Host, port Port) Server {
+	return Server{Host: host, Port: port}
+}
+
+func newLog(level LogLevel) Log {
+	return Log{Level: level}
+}
+
+func parseServer(data tomlconfig.Data) (Server, error) {
 	hostValue, err := data.String("host")
 	if err != nil {
 		return Server{}, err
@@ -74,13 +101,10 @@ func parseServer(data configreader.Data) (Server, error) {
 		return Server{}, err
 	}
 
-	return Server{
-		host: host,
-		port: port,
-	}, nil
+	return newServer(host, port), nil
 }
 
-func parseLog(data configreader.Data) (Log, error) {
+func parseLog(data tomlconfig.Data) (Log, error) {
 	levelValue, err := data.String("level")
 	if err != nil {
 		return Log{}, err
@@ -91,9 +115,7 @@ func parseLog(data configreader.Data) (Log, error) {
 		return Log{}, err
 	}
 
-	return Log{
-		level: level,
-	}, nil
+	return newLog(level), nil
 }
 
 func parseHost(value string) (Host, error) {
@@ -113,42 +135,10 @@ func parsePort(value int) (Port, error) {
 }
 
 func parseLogLevel(value string) (LogLevel, error) {
-	switch value {
-	case "debug", "info", "warn", "error":
-		return LogLevel(value), nil
+	switch level := LogLevel(value); level {
+	case LogLevelDebug, LogLevelInfo, LogLevelWarn, LogLevelError:
+		return level, nil
 	default:
 		return "", errors.New("log.level must be one of debug, info, warn, error")
 	}
-}
-
-func (c Config) Server() Server {
-	return c.server
-}
-
-func (c Config) Log() Log {
-	return c.log
-}
-
-func (s Server) Host() Host {
-	return s.host
-}
-
-func (s Server) Port() Port {
-	return s.port
-}
-
-func (l Log) Level() LogLevel {
-	return l.level
-}
-
-func (h Host) String() string {
-	return string(h)
-}
-
-func (p Port) Int() int {
-	return int(p)
-}
-
-func (l LogLevel) String() string {
-	return string(l)
 }

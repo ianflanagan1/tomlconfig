@@ -1,4 +1,4 @@
-module github.com/ianflanagan1/config-reader
+module github.com/ianflanagan1/toml-config
 
 go 1.21.0
 

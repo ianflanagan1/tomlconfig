@@ -6,11 +6,11 @@ import (
 	"io"
 	"os"
 
-	configreader "github.com/ianflanagan1/config-reader"
-	"github.com/ianflanagan1/config-reader/examples/basic-importer/config"
+	tomlconfig "github.com/ianflanagan1/toml-config"
+	"github.com/ianflanagan1/toml-config/examples/basic-importer/internal/core/config"
 )
 
-const appName = "example-cli"
+const appName = "basic-importer"
 
 func run(arguments []string, stdout io.Writer) error {
 	// Flags
@@ -36,7 +36,7 @@ func run(arguments []string, stdout io.Writer) error {
 	})
 
 	// Config
-	effectiveConfig, err := configreader.Load(appName, specifiedConfigPath, config.Parse)
+	effectiveConfig, err := tomlconfig.Load(appName, specifiedConfigPath, config.Parse)
 	if err != nil {
 		return err
 	}
@@ -44,16 +44,16 @@ func run(arguments []string, stdout io.Writer) error {
 	_, err = fmt.Fprintf(
 		stdout,
 		"Loaded config: server=%s:%d log-level=%s\n",
-		effectiveConfig.Server().Host(),
-		effectiveConfig.Server().Port(),
-		effectiveConfig.Log().Level(),
+		effectiveConfig.Server.Host,
+		effectiveConfig.Server.Port,
+		effectiveConfig.Log.Level,
 	)
 	return err
 }
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "example-cli:", err)
+		fmt.Fprintln(os.Stderr, appName+":", err)
 		os.Exit(1)
 	}
 }

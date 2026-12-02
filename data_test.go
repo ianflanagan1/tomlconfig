@@ -1,4 +1,4 @@
-package configreader_test
+package tomlconfig_test
 
 import (
 	"errors"
@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	configreader "github.com/ianflanagan1/config-reader"
+	tomlconfig "github.com/ianflanagan1/toml-config"
 )
 
-func mustData(t *testing.T, text string) configreader.Data {
+func mustData(t *testing.T, text string) tomlconfig.Data {
 	t.Helper()
 
-	data, err := configreader.DataFromTOML(text)
+	data, err := tomlconfig.DataFromTOML(text)
 	if err != nil {
 		t.Fatalf("DataFromTOML() error = %v", err)
 	}
@@ -21,7 +21,7 @@ func mustData(t *testing.T, text string) configreader.Data {
 }
 
 func TestInvalidTOMLIsADecodeError(t *testing.T) {
-	_, err := configreader.DataFromTOML("name = \n")
+	_, err := tomlconfig.DataFromTOML("name = \n")
 	if err == nil {
 		t.Fatal("DataFromTOML() error = nil, want a decode error")
 	}
@@ -192,10 +192,10 @@ func TestAnArrayOfOffsetDateTimesIsReadAsDateTimes(t *testing.T) {
 	}
 }
 
-func mustDate(t *testing.T, year int, month time.Month, day int) configreader.Date {
+func mustDate(t *testing.T, year int, month time.Month, day int) tomlconfig.Date {
 	t.Helper()
 
-	date, err := configreader.DateFromParts(year, month, day)
+	date, err := tomlconfig.DateFromParts(year, month, day)
 	if err != nil {
 		t.Fatalf("DateFromParts() error = %v", err)
 	}
@@ -203,7 +203,7 @@ func mustDate(t *testing.T, year int, month time.Month, day int) configreader.Da
 }
 
 func TestALocalDateThatNamesNoCalendarDateIsADecodeError(t *testing.T) {
-	_, err := configreader.DataFromTOML("holiday = 2026-02-29\n")
+	_, err := tomlconfig.DataFromTOML("holiday = 2026-02-29\n")
 	if err == nil {
 		t.Fatal("DataFromTOML() error = nil, want a decode error")
 	}
@@ -228,7 +228,7 @@ func TestAnArrayOfLocalDatesIsReadAsDates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Dates() error = %v", err)
 	}
-	want := []configreader.Date{
+	want := []tomlconfig.Date{
 		mustDate(t, 2026, time.December, 25),
 		mustDate(t, 2027, time.January, 1),
 	}
@@ -257,216 +257,216 @@ func TestAccessorFailures(t *testing.T) {
 	tests := []struct {
 		name     string
 		text     string
-		read     func(configreader.Data) error
+		read     func(tomlconfig.Data) error
 		wantErr  error
 		wantPath string
 	}{
 		{
 			name:     "a missing string is ErrMissingKey",
-			read:     func(d configreader.Data) error { _, err := d.String("name"); return err },
-			wantErr:  configreader.ErrMissingKey,
+			read:     func(d tomlconfig.Data) error { _, err := d.String("name"); return err },
+			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "name",
 		},
 		{
 			name:     "an integer read as a string is ErrWrongType",
 			text:     "name = 1\n",
-			read:     func(d configreader.Data) error { _, err := d.String("name"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.String("name"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "name",
 		},
 		{
 			name:     "a missing integer is ErrMissingKey",
-			read:     func(d configreader.Data) error { _, err := d.Int("port"); return err },
-			wantErr:  configreader.ErrMissingKey,
+			read:     func(d tomlconfig.Data) error { _, err := d.Int("port"); return err },
+			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "port",
 		},
 		{
 			name:     "a float read as an integer is ErrWrongType",
 			text:     "port = 1.5\n",
-			read:     func(d configreader.Data) error { _, err := d.Int("port"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Int("port"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "port",
 		},
 		{
 			name:     "a missing boolean is ErrMissingKey",
-			read:     func(d configreader.Data) error { _, err := d.Bool("enabled"); return err },
-			wantErr:  configreader.ErrMissingKey,
+			read:     func(d tomlconfig.Data) error { _, err := d.Bool("enabled"); return err },
+			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "enabled",
 		},
 		{
 			name:     "a string read as a boolean is ErrWrongType",
 			text:     "enabled = \"yes\"\n",
-			read:     func(d configreader.Data) error { _, err := d.Bool("enabled"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Bool("enabled"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "enabled",
 		},
 		{
 			name:     "a missing table is ErrMissingKey",
-			read:     func(d configreader.Data) error { _, err := d.Table("server"); return err },
-			wantErr:  configreader.ErrMissingKey,
+			read:     func(d tomlconfig.Data) error { _, err := d.Table("server"); return err },
+			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "server",
 		},
 		{
 			name:     "a string read as a table is ErrWrongType",
 			text:     "server = \"localhost\"\n",
-			read:     func(d configreader.Data) error { _, err := d.Table("server"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Table("server"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "server",
 		},
 		{
 			name:     "a missing float is ErrMissingKey",
-			read:     func(d configreader.Data) error { _, err := d.Float("ratio"); return err },
-			wantErr:  configreader.ErrMissingKey,
+			read:     func(d tomlconfig.Data) error { _, err := d.Float("ratio"); return err },
+			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "ratio",
 		},
 		{
 			name:     "an integer read as a float is ErrWrongType",
 			text:     "ratio = 1\n",
-			read:     func(d configreader.Data) error { _, err := d.Float("ratio"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Float("ratio"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "ratio",
 		},
 		{
 			name:     "nan read as a float is ErrWrongType",
 			text:     "ratio = nan\n",
-			read:     func(d configreader.Data) error { _, err := d.Float("ratio"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Float("ratio"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "ratio",
 		},
 		{
 			name:     "infinity read as a float is ErrWrongType",
 			text:     "ratio = -inf\n",
-			read:     func(d configreader.Data) error { _, err := d.Float("ratio"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Float("ratio"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "ratio",
 		},
 		{
 			name:     "a missing array is ErrMissingKey",
-			read:     func(d configreader.Data) error { _, err := d.Strings("names"); return err },
-			wantErr:  configreader.ErrMissingKey,
+			read:     func(d tomlconfig.Data) error { _, err := d.Strings("names"); return err },
+			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "names",
 		},
 		{
 			name:     "a string read as an array is ErrWrongType",
 			text:     "names = \"a\"\n",
-			read:     func(d configreader.Data) error { _, err := d.Strings("names"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Strings("names"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "names",
 		},
 		{
 			name:     "an element of the wrong type in strings is named by its index",
 			text:     "names = [\"a\", 2]\n",
-			read:     func(d configreader.Data) error { _, err := d.Strings("names"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Strings("names"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "names[1]",
 		},
 		{
 			name:     "an element of the wrong type in integers is named by its index",
 			text:     "ports = [1, 2.5]\n",
-			read:     func(d configreader.Data) error { _, err := d.Ints("ports"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Ints("ports"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "ports[1]",
 		},
 		{
 			name:     "a non-finite element in floats is named by its index",
 			text:     "ratios = [0.5, inf]\n",
-			read:     func(d configreader.Data) error { _, err := d.Floats("ratios"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Floats("ratios"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "ratios[1]",
 		},
 		{
 			name:     "an element of the wrong type in booleans is named by its index",
 			text:     "flags = [\"true\"]\n",
-			read:     func(d configreader.Data) error { _, err := d.Bools("flags"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Bools("flags"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "flags[0]",
 		},
 		{
 			name:     "an element that isn't a table in tables is named by its index",
 			text:     "servers = [1]\n",
-			read:     func(d configreader.Data) error { _, err := d.Tables("servers"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Tables("servers"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "servers[0]",
 		},
 		{
 			name:     "a missing date-time is ErrMissingKey",
-			read:     func(d configreader.Data) error { _, err := d.DateTime("starts"); return err },
-			wantErr:  configreader.ErrMissingKey,
+			read:     func(d tomlconfig.Data) error { _, err := d.DateTime("starts"); return err },
+			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "starts",
 		},
 		{
 			name:     "a string read as a date-time is ErrWrongType",
 			text:     "starts = \"2026-12-02T09:30:00Z\"\n",
-			read:     func(d configreader.Data) error { _, err := d.DateTime("starts"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.DateTime("starts"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "starts",
 		},
 		{
 			name:     "a local date-time, having no offset, read as a date-time is ErrWrongType",
 			text:     "starts = 2026-12-02T09:30:00\n",
-			read:     func(d configreader.Data) error { _, err := d.DateTime("starts"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.DateTime("starts"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "starts",
 		},
 		{
 			name:     "a local date read as a date-time is ErrWrongType",
 			text:     "starts = 2026-12-02\n",
-			read:     func(d configreader.Data) error { _, err := d.DateTime("starts"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.DateTime("starts"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "starts",
 		},
 		{
 			name:     "a local time read as a date-time is ErrWrongType",
 			text:     "starts = 09:30:00\n",
-			read:     func(d configreader.Data) error { _, err := d.DateTime("starts"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.DateTime("starts"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "starts",
 		},
 		{
 			name:     "a local date-time element in date-times is named by its index",
 			text:     "runs = [2026-12-02T09:30:00Z, 2026-12-03T09:30:00]\n",
-			read:     func(d configreader.Data) error { _, err := d.DateTimes("runs"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.DateTimes("runs"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "runs[1]",
 		},
 		{
 			name:     "a missing date is ErrMissingKey",
-			read:     func(d configreader.Data) error { _, err := d.Date("holiday"); return err },
-			wantErr:  configreader.ErrMissingKey,
+			read:     func(d tomlconfig.Data) error { _, err := d.Date("holiday"); return err },
+			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "holiday",
 		},
 		{
 			name:     "a string read as a date is ErrWrongType",
 			text:     "holiday = \"2026-12-25\"\n",
-			read:     func(d configreader.Data) error { _, err := d.Date("holiday"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Date("holiday"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "holiday",
 		},
 		{
 			name:     "a local date-time read as a date is ErrWrongType",
 			text:     "holiday = 2026-12-25T00:00:00\n",
-			read:     func(d configreader.Data) error { _, err := d.Date("holiday"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Date("holiday"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "holiday",
 		},
 		{
 			name:     "an offset date-time read as a date is ErrWrongType",
 			text:     "holiday = 2026-12-25T00:00:00Z\n",
-			read:     func(d configreader.Data) error { _, err := d.Date("holiday"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Date("holiday"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "holiday",
 		},
 		{
 			name:     "a local date-time element in dates is named by its index",
 			text:     "holidays = [2026-12-25, 2027-01-01T00:00:00]\n",
-			read:     func(d configreader.Data) error { _, err := d.Dates("holidays"); return err },
-			wantErr:  configreader.ErrWrongType,
+			read:     func(d tomlconfig.Data) error { _, err := d.Dates("holidays"); return err },
+			wantErr:  tomlconfig.ErrWrongType,
 			wantPath: "holidays[1]",
 		},
 		{
 			name: "a failure inside an array of tables names the key's full path",
 			text: "[[servers]]\nhost = \"a\"\n[[servers]]\n",
-			read: func(d configreader.Data) error {
+			read: func(d tomlconfig.Data) error {
 				servers, err := d.Tables("servers")
 				if err != nil {
 					return err
@@ -478,13 +478,13 @@ func TestAccessorFailures(t *testing.T) {
 				}
 				return nil
 			},
-			wantErr:  configreader.ErrMissingKey,
+			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "servers[1].host",
 		},
 		{
 			name: "a failure inside a table names the key's full path",
 			text: "[server]\n[server.tls]\n",
-			read: func(d configreader.Data) error {
+			read: func(d tomlconfig.Data) error {
 				server, err := d.Table("server")
 				if err != nil {
 					return err
@@ -496,7 +496,7 @@ func TestAccessorFailures(t *testing.T) {
 				_, err = tls.String("cert")
 				return err
 			},
-			wantErr:  configreader.ErrMissingKey,
+			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "server.tls.cert",
 		},
 	}
@@ -516,9 +516,9 @@ func TestAccessorFailures(t *testing.T) {
 
 func TestAParseFuncIsAcceptedByLoadWithItsResultTypeInferred(t *testing.T) {
 	inTempDir(t, map[string]string{"app.toml": "root"})
-	var parse configreader.ParseFunc[testConfig] = parseTestConfig
+	var parse tomlconfig.ParseFunc[testConfig] = parseTestConfig
 
-	got, err := configreader.Load("app", nil, parse)
+	got, err := tomlconfig.Load("app", nil, parse)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
