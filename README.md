@@ -1,7 +1,8 @@
-# toml-config
+# tomlconfig
 
-A small Go module for locating and loading an application's local TOML
-configuration file.
+A small Go module that turns the text of a TOML config file into an
+application's own config type. It does no I/O: the application reads the file,
+or uses [appconfig](https://github.com/ianflanagan1/appconfig), which finds and reads it.
 
 The module deliberately does **not** own application configuration schemas,
 default values, or business validation. Each importing application supplies a
@@ -10,12 +11,12 @@ it as it goes.
 
 ## Requirements
 
-- Go 1.21 or later
+- Go 1.27 or later
 
 ## Install
 
 ```sh
-go get github.com/ianflanagan1/toml-config
+go get github.com/ianflanagan1/tomlconfig
 ```
 
 ## Usage
@@ -34,7 +35,7 @@ package config
 import (
     "errors"
 
-    tomlconfig "github.com/ianflanagan1/toml-config"
+    "github.com/ianflanagan1/tomlconfig"
 )
 
 type Config struct {
@@ -69,92 +70,44 @@ local date, such as `2026-12-25`, and returns a `tomlconfig.Date`, whose
 `tomlconfig.DateFromParts`. Either error starts with the key's full path, with an index for an array element, such
 as `server.port: wrong type, want integer` or `servers[1].host: missing key`.
 
+To check a value as you read it, pass the accessor and your own check to
+`tomlconfig.ParseKey`. It returns the accessor's error unchanged, and puts the
+key's full path on your check's error, so the check needn't know which key it
+was given:
+
+```go
+port, err := tomlconfig.ParseKey(server, "port", tomlconfig.Data.Int, parsePort)
+// with parsePort returning errors.New("must be between 1 and 65535"), err reads
+// "server.port: must be between 1 and 65535"
+```
+
 To test a parser, build its input with `tomlconfig.DataFromTOML`:
 
 ```go
 data, err := tomlconfig.DataFromTOML("[server]\nhost = \"localhost\"\n")
 ```
 
-Load once during startup. Pass the path the user gave, or `nil` when they gave
-none, to use the default files:
+Parse once during startup, passing the file's text and the parser:
 
 ```go
-var configFlag string
-flagSet.StringVar(&configFlag, "config", "", "Path to the TOML config file")
-if err := flagSet.Parse(arguments); err != nil {
-    return err
-}
-
-var configPath *string // nil unless --config was passed
-flagSet.Visit(func(f *flag.Flag) {
-    if f.Name == "config" {
-        configPath = &configFlag
-    }
-})
-
-cfg, err := tomlconfig.Load("myapp", configPath, config.Parse)
+cfg, err := tomlconfig.Parse(text, config.Parse)
 if err != nil {
     return err
 }
-
-// Pass cfg or its values into the application's runtime components.
 ```
 
-## File discovery
-
-When the path passed to `Load` is non-nil, `Load` reads that file and skips
-default discovery. An empty path is an error, and so is a file that can't be
-read: neither falls back to the defaults.
-
-When the path is `nil`, discovery is relative to the process's current working
-directory and checks these two locations:
-
-1. `./{appName}.toml`
-2. `./.config/{appName}.toml`
-
-Exactly one must exist. If neither exists, `Load` returns an error that matches
-`tomlconfig.ErrNoFile`. If both exist, it returns an error that matches
-`tomlconfig.ErrMultipleFiles`. Existing candidates must be regular
-files; symbolic links to regular files are accepted.
-
-`appName` must be a single filename component, without a path separator. Do
-not include the `.toml` extension; otherwise `Load` returns an error that
-matches `tomlconfig.ErrInvalidAppName`.
+To find and read the file the usual way, with a `--config` flag or a default
+file named after the program, use [appconfig](https://github.com/ianflanagan1/appconfig).
 
 ## Decoding and validation
 
-`Load` reads and decodes the file once and hands the result to the parse
+`tomlconfig.Parse` decodes the text once and hands the result to the parse
 function. `Data` records every key the parser reads. After the parser succeeds,
-`Load` returns an error matching `tomlconfig.ErrUnknownKey` that names every
+`Parse` returns an error matching `tomlconfig.ErrUnknownKey` that names every
 key in the file the parser never read, such as `server.prot: unknown key`, so
 misspelt and stale keys are caught. A table the parser never opened is named as
 a whole. The application remains responsible for required values, ranges, valid
 combinations, and application-specific defaults.
-
-## Example importer
-
-The `examples/basic-importer` directory is a small importing CLI application.
-Its parser is in `internal/core/config` and its entrypoint in
-`cmd/basic-importer`. It defines its own config schema, exposes a `--config`
-flag, uses default file discovery when the flag is omitted, loads the TOML
-once, and validates the result.
-
-Run it from its own directory so the sample `basic-importer.toml` is in the
-process's current working directory:
-
-```sh
-cd examples/basic-importer
-go run ./cmd/basic-importer
-```
-
-Use an explicit file:
-
-```sh
-go run ./cmd/basic-importer --config ./path/to/another.toml
-```
-
-To exercise the `.config` default, move the sample file to
-`.config/basic-importer.toml` (and remove the root-level copy first).
 
 ## Tests
 

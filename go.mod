@@ -1,5 +1,5 @@
-module github.com/ianflanagan1/toml-config
+module github.com/ianflanagan1/tomlconfig
 
-go 1.21.0
+go 1.27
 
 require github.com/pelletier/go-toml/v2 v2.2.3

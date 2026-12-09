@@ -3,11 +3,12 @@ package tomlconfig_test
 import (
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	tomlconfig "github.com/ianflanagan1/toml-config"
+	"github.com/ianflanagan1/tomlconfig"
 )
 
 func mustData(t *testing.T, text string) tomlconfig.Data {
@@ -263,6 +264,7 @@ func TestAccessorFailures(t *testing.T) {
 	}{
 		{
 			name:     "a missing string is ErrMissingKey",
+			text:     "",
 			read:     func(d tomlconfig.Data) error { _, err := d.String("name"); return err },
 			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "name",
@@ -276,6 +278,7 @@ func TestAccessorFailures(t *testing.T) {
 		},
 		{
 			name:     "a missing integer is ErrMissingKey",
+			text:     "",
 			read:     func(d tomlconfig.Data) error { _, err := d.Int("port"); return err },
 			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "port",
@@ -289,6 +292,7 @@ func TestAccessorFailures(t *testing.T) {
 		},
 		{
 			name:     "a missing boolean is ErrMissingKey",
+			text:     "",
 			read:     func(d tomlconfig.Data) error { _, err := d.Bool("enabled"); return err },
 			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "enabled",
@@ -302,6 +306,7 @@ func TestAccessorFailures(t *testing.T) {
 		},
 		{
 			name:     "a missing table is ErrMissingKey",
+			text:     "",
 			read:     func(d tomlconfig.Data) error { _, err := d.Table("server"); return err },
 			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "server",
@@ -315,6 +320,7 @@ func TestAccessorFailures(t *testing.T) {
 		},
 		{
 			name:     "a missing float is ErrMissingKey",
+			text:     "",
 			read:     func(d tomlconfig.Data) error { _, err := d.Float("ratio"); return err },
 			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "ratio",
@@ -342,6 +348,7 @@ func TestAccessorFailures(t *testing.T) {
 		},
 		{
 			name:     "a missing array is ErrMissingKey",
+			text:     "",
 			read:     func(d tomlconfig.Data) error { _, err := d.Strings("names"); return err },
 			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "names",
@@ -390,6 +397,7 @@ func TestAccessorFailures(t *testing.T) {
 		},
 		{
 			name:     "a missing date-time is ErrMissingKey",
+			text:     "",
 			read:     func(d tomlconfig.Data) error { _, err := d.DateTime("starts"); return err },
 			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "starts",
@@ -431,6 +439,7 @@ func TestAccessorFailures(t *testing.T) {
 		},
 		{
 			name:     "a missing date is ErrMissingKey",
+			text:     "",
 			read:     func(d tomlconfig.Data) error { _, err := d.Date("holiday"); return err },
 			wantErr:  tomlconfig.ErrMissingKey,
 			wantPath: "holiday",
@@ -514,15 +523,49 @@ func TestAccessorFailures(t *testing.T) {
 	}
 }
 
-func TestAParseFuncIsAcceptedByLoadWithItsResultTypeInferred(t *testing.T) {
-	inTempDir(t, map[string]string{"app.toml": "root"})
-	var parse tomlconfig.ParseFunc[testConfig] = parseTestConfig
+func TestParseKeyReturnsWhatParseMakesOfTheValueRead(t *testing.T) {
+	data := mustData(t, "port = 8080\n")
 
-	got, err := tomlconfig.Load("app", nil, parse)
+	got, err := tomlconfig.ParseKey(data, "port", tomlconfig.Data.Int, func(port int) (string, error) {
+		return "port " + strconv.Itoa(port), nil
+	})
 	if err != nil {
-		t.Fatalf("Load() error = %v", err)
+		t.Fatalf("ParseKey() error = %v", err)
 	}
-	if got.Name != "root" {
-		t.Fatalf("Load() name = %q, want %q", got.Name, "root")
+	if got != "port 8080" {
+		t.Fatalf("ParseKey() = %q, want %q", got, "port 8080")
+	}
+}
+
+func TestParseKeyNamesTheKeysFullPathInParsesError(t *testing.T) {
+	errOutOfRange := errors.New("must be between 1 and 65535")
+	server, err := mustData(t, "[server]\nport = 0\n").Table("server")
+	if err != nil {
+		t.Fatalf("Table() error = %v", err)
+	}
+
+	_, err = tomlconfig.ParseKey(server, "port", tomlconfig.Data.Int, func(int) (int, error) {
+		return 0, errOutOfRange
+	})
+	if !errors.Is(err, errOutOfRange) {
+		t.Fatalf("ParseKey() error = %v, want it to wrap %v", err, errOutOfRange)
+	}
+	if want := "server.port: must be between 1 and 65535"; err.Error() != want {
+		t.Fatalf("ParseKey() error = %q, want %q", err, want)
+	}
+}
+
+func TestParseKeyReturnsReadsErrorWithoutCallingParse(t *testing.T) {
+	data := mustData(t, "")
+
+	_, err := tomlconfig.ParseKey(data, "port", tomlconfig.Data.Int, func(int) (int, error) {
+		t.Fatal("parse was called after read failed")
+		return 0, nil
+	})
+	if !errors.Is(err, tomlconfig.ErrMissingKey) {
+		t.Fatalf("ParseKey() error = %v, want ErrMissingKey", err)
+	}
+	if want := "port: missing key"; err.Error() != want {
+		t.Fatalf("ParseKey() error = %q, want %q", err, want)
 	}
 }

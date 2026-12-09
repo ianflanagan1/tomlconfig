@@ -20,7 +20,7 @@ var (
 	// element of it, is not of the type asked for.
 	ErrWrongType = errors.New("wrong type")
 
-	// ErrUnknownKey is returned by Load when the file has keys its ParseFunc
+	// ErrUnknownKey is returned by Parse when the file has keys its ParseFunc
 	// never read.
 	ErrUnknownKey = errors.New("unknown key")
 )
@@ -30,7 +30,7 @@ var (
 // the key's full path, such as "server.port" or "servers[1].host".
 //
 // Data records every key its accessors are asked for, in a record its tables
-// share, so that Load can reject the keys a ParseFunc never read. That record is
+// share, so that Parse can reject the keys a ParseFunc never read. That record is
 // not safe for concurrent use: read one Data from one goroutine.
 type Data struct {
 	path   string
@@ -38,7 +38,7 @@ type Data struct {
 	read   map[string]struct{}
 }
 
-// DataFromTOML decodes a TOML document. Load calls it on the config file's
+// DataFromTOML decodes a TOML document. Parse calls it on a config file's
 // contents; an application's tests can call it to build input for its ParseFunc.
 func DataFromTOML(text string) (Data, error) {
 	var values map[string]any
@@ -50,24 +50,40 @@ func DataFromTOML(text string) (Data, error) {
 
 // String returns the string at key.
 func (d Data) String(key string) (string, error) {
-	return scalar(d, key, "string", asString)
+	value, err := scalar(d, key, "string", asString)
+	if err != nil {
+		return "", err
+	}
+	return value, nil
 }
 
 // Int returns the integer at key. A float, even a whole one, is ErrWrongType,
 // and so is an integer outside the range of int.
 func (d Data) Int(key string) (int, error) {
-	return scalar(d, key, "integer", asInt)
+	value, err := scalar(d, key, "integer", asInt)
+	if err != nil {
+		return 0, err
+	}
+	return value, nil
 }
 
 // Float returns the float at key. An integer is ErrWrongType, so write 1.0
 // rather than 1, and so are nan and inf.
 func (d Data) Float(key string) (float64, error) {
-	return scalar(d, key, "finite float", asFloat)
+	value, err := scalar(d, key, "finite float", asFloat)
+	if err != nil {
+		return 0, err
+	}
+	return value, nil
 }
 
 // Bool returns the boolean at key.
 func (d Data) Bool(key string) (bool, error) {
-	return scalar(d, key, "boolean", asBool)
+	value, err := scalar(d, key, "boolean", asBool)
+	if err != nil {
+		return false, err
+	}
+	return value, nil
 }
 
 // DateTime returns the offset date-time at key, such as
@@ -75,13 +91,21 @@ func (d Data) Bool(key string) (bool, error) {
 // TOML's local date-times, dates and times name no instant, so each is
 // ErrWrongType.
 func (d Data) DateTime(key string) (time.Time, error) {
-	return scalar(d, key, "offset date-time", asDateTime)
+	value, err := scalar(d, key, "offset date-time", asDateTime)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return value, nil
 }
 
 // Date returns the local date at key, such as 2026-12-25. A date-time, local
 // or offset, is ErrWrongType, even at midnight.
 func (d Data) Date(key string) (Date, error) {
-	return scalar(d, key, "local date", asDate)
+	value, err := scalar(d, key, "local date", asDate)
+	if err != nil {
+		return Date{}, err
+	}
+	return value, nil
 }
 
 // Table returns the table at key, whose accessors' errors name keys by their
@@ -97,33 +121,57 @@ func (d Data) Table(key string) (Data, error) {
 // Strings returns the array of strings at key. An element of another type is
 // ErrWrongType, named by its index, such as "names[1]".
 func (d Data) Strings(key string) ([]string, error) {
-	return array(d, key, "string", asString)
+	values, err := array(d, key, "string", asString)
+	if err != nil {
+		return nil, err
+	}
+	return values, nil
 }
 
 // Ints returns the array of integers at key, each read as Int reads one.
 func (d Data) Ints(key string) ([]int, error) {
-	return array(d, key, "integer", asInt)
+	values, err := array(d, key, "integer", asInt)
+	if err != nil {
+		return nil, err
+	}
+	return values, nil
 }
 
 // Floats returns the array of floats at key, each read as Float reads one.
 func (d Data) Floats(key string) ([]float64, error) {
-	return array(d, key, "finite float", asFloat)
+	values, err := array(d, key, "finite float", asFloat)
+	if err != nil {
+		return nil, err
+	}
+	return values, nil
 }
 
 // Bools returns the array of booleans at key.
 func (d Data) Bools(key string) ([]bool, error) {
-	return array(d, key, "boolean", asBool)
+	values, err := array(d, key, "boolean", asBool)
+	if err != nil {
+		return nil, err
+	}
+	return values, nil
 }
 
 // DateTimes returns the array of offset date-times at key, each read as
 // DateTime reads one.
 func (d Data) DateTimes(key string) ([]time.Time, error) {
-	return array(d, key, "offset date-time", asDateTime)
+	values, err := array(d, key, "offset date-time", asDateTime)
+	if err != nil {
+		return nil, err
+	}
+	return values, nil
 }
 
 // Dates returns the array of local dates at key, each read as Date reads one.
 func (d Data) Dates(key string) ([]Date, error) {
-	return array(d, key, "local date", asDate)
+	values, err := array(d, key, "local date", asDate)
+	if err != nil {
+		return nil, err
+	}
+	return values, nil
 }
 
 // Tables returns the array of tables at key, such as TOML's [[servers]].
@@ -138,6 +186,25 @@ func (d Data) Tables(key string) ([]Data, error) {
 		result = append(result, d.child(elementPath(d.pathOf(key), i), values))
 	}
 	return result, nil
+}
+
+// ParseKey reads key with read, such as Data.Int, and returns what parse makes
+// of the value. An error from read is returned unchanged, since it already
+// names the key, and parse isn't called. An error from parse is wrapped with
+// the key's full path, such as "server.port: must be between 1 and 65535", so
+// parse needn't know which key it was given.
+func ParseKey[R, T any](d Data, key string, read func(Data, string) (R, error), parse func(R) (T, error)) (T, error) {
+	var zero T
+
+	value, err := read(d, key)
+	if err != nil {
+		return zero, err
+	}
+	parsed, err := parse(value)
+	if err != nil {
+		return zero, fmt.Errorf("%s: %w", d.pathOf(key), err)
+	}
+	return parsed, nil
 }
 
 func scalar[T any](d Data, key string, want string, as func(any) (T, bool)) (T, error) {
@@ -176,7 +243,10 @@ func array[T any](d Data, key string, want string, as func(any) (T, bool)) ([]T,
 
 func asString(value any) (string, bool) {
 	s, ok := value.(string)
-	return s, ok
+	if !ok {
+		return "", false
+	}
+	return s, true
 }
 
 func asInt(value any) (int, bool) {
@@ -197,7 +267,10 @@ func asFloat(value any) (float64, bool) {
 
 func asBool(value any) (bool, bool) {
 	b, ok := value.(bool)
-	return b, ok
+	if !ok {
+		return false, false
+	}
+	return b, true
 }
 
 // asDateTime accepts only time.Time, which go-toml decodes offset date-times
@@ -205,7 +278,10 @@ func asBool(value any) (bool, bool) {
 // LocalTime types.
 func asDateTime(value any) (time.Time, bool) {
 	t, ok := value.(time.Time)
-	return t, ok
+	if !ok {
+		return time.Time{}, false
+	}
+	return t, true
 }
 
 // asDate accepts only go-toml's LocalDate, which it decodes local dates to.
@@ -225,7 +301,10 @@ func asDate(value any) (Date, bool) {
 
 func asTable(value any) (map[string]any, bool) {
 	values, ok := value.(map[string]any)
-	return values, ok
+	if !ok {
+		return nil, false
+	}
+	return values, true
 }
 
 func wrongType(path string, want string) error {

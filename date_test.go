@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	tomlconfig "github.com/ianflanagan1/toml-config"
+	"github.com/ianflanagan1/tomlconfig"
 )
 
 func TestADateIsMadeFromItsParts(t *testing.T) {
