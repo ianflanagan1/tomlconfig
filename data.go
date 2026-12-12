@@ -193,7 +193,7 @@ func (d Data) Tables(key string) ([]Data, error) {
 // names the key, and parse isn't called. An error from parse is wrapped with
 // the key's full path, such as "server.port: must be between 1 and 65535", so
 // parse needn't know which key it was given.
-func ParseKey[R, T any](d Data, key string, read func(Data, string) (R, error), parse func(R) (T, error)) (T, error) {
+func ParseKey[R any, T any](d Data, key string, read func(Data, string) (R, error), parse func(R) (T, error)) (T, error) {
 	var zero T
 
 	value, err := read(d, key)
