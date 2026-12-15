@@ -1,7 +1,6 @@
 package tomlconfig
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -12,17 +11,25 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-var (
+// sentinelError is the type of the errors this package's callers test for.
+// Its errors are constants, so no code can assign one, and match by their
+// text, so each has a text of its own.
+type sentinelError string
+
+// Error returns the error's text.
+func (e sentinelError) Error() string { return string(e) }
+
+const (
 	// ErrMissingKey is returned by a Data accessor when the key is absent.
-	ErrMissingKey = errors.New("missing key")
+	ErrMissingKey = sentinelError("missing key")
 
 	// ErrWrongType is returned by a Data accessor when the key's value, or an
 	// element of it, is not of the type asked for.
-	ErrWrongType = errors.New("wrong type")
+	ErrWrongType = sentinelError("wrong type")
 
 	// ErrUnknownKey is returned by Parse when the file has keys its ParseFunc
 	// never read.
-	ErrUnknownKey = errors.New("unknown key")
+	ErrUnknownKey = sentinelError("unknown key")
 )
 
 // Data is a decoded TOML document, or one of its tables, as handed to an

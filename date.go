@@ -1,14 +1,13 @@
 package tomlconfig
 
 import (
-	"errors"
 	"fmt"
 	"time"
 )
 
 // ErrInvalidDate is returned by DateFromParts when its parts name no calendar
 // date that TOML can write.
-var ErrInvalidDate = errors.New("invalid date")
+const ErrInvalidDate = sentinelError("invalid date")
 
 // Date is a calendar date with no time of day or zone, as TOML writes
 // 2026-12-25. Two Dates are equal under == when their parts are.
