@@ -32,8 +32,18 @@ func DateFromParts(year int, month time.Month, day int) (Date, error) {
 	return Date{Year: year, Month: month, Day: day}, nil
 }
 
-// daysIn returns the number of days in month: day zero of the next month is
-// the last day of this one.
+// daysIn returns the number of days in month. It works them out rather than
+// asking time.Date, which can read the machine's local time zone.
 func daysIn(year int, month time.Month) int {
-	return time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	switch month {
+	case time.February:
+		if year%4 == 0 && (year%100 != 0 || year%400 == 0) {
+			return 29
+		}
+		return 28
+	case time.April, time.June, time.September, time.November:
+		return 30
+	default:
+		return 31
+	}
 }
