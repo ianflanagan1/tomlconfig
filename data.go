@@ -3,9 +3,7 @@ package tomlconfig
 import (
 	"fmt"
 	"math"
-	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/pelletier/go-toml/v2"
@@ -36,13 +34,10 @@ const (
 // application's ParseFunc. Read its values with its accessors, whose errors name
 // the key's full path, such as "server.port" or "servers[1].host".
 //
-// Data records every key its accessors are asked for, in a record its tables
-// share, so that Parse can reject the keys a ParseFunc never read. That record is
-// not safe for concurrent use: read one Data from one goroutine.
+// Reading a Data changes nothing, so it is safe for concurrent use.
 type Data struct {
 	path   string
 	values map[string]any
-	read   map[string]struct{}
 }
 
 // DataFromTOML decodes a TOML document. Parse calls it on a config file's
@@ -52,7 +47,7 @@ func DataFromTOML(text string) (Data, error) {
 	if err := toml.Unmarshal([]byte(text), &values); err != nil {
 		return Data{}, err
 	}
-	return Data{path: "", values: values, read: map[string]struct{}{}}, nil
+	return Data{path: "", values: values}, nil
 }
 
 // String returns the string at key.
@@ -122,7 +117,7 @@ func (d Data) Table(key string) (Data, error) {
 	if err != nil {
 		return Data{}, err
 	}
-	return d.child(d.pathOf(key), values), nil
+	return Data{path: d.pathOf(key), values: values}, nil
 }
 
 // Strings returns the array of strings at key. An element of another type is
@@ -190,7 +185,7 @@ func (d Data) Tables(key string) ([]Data, error) {
 	}
 	result := make([]Data, 0, len(tables))
 	for i, values := range tables {
-		result = append(result, d.child(elementPath(d.pathOf(key), i), values))
+		result = append(result, Data{path: elementPath(d.pathOf(key), i), values: values})
 	}
 	return result, nil
 }
@@ -322,72 +317,26 @@ func elementPath(path string, index int) string {
 	return path + "[" + strconv.Itoa(index) + "]"
 }
 
-func (d Data) child(path string, values map[string]any) Data {
-	return Data{path: path, values: values, read: d.read}
-}
-
 func (d Data) lookup(key string) (any, error) {
 	value, exists := d.values[key]
 	if !exists {
 		return nil, fmt.Errorf("%s: %w", d.pathOf(key), ErrMissingKey)
 	}
-	// A zero Data has no record, and no values to record.
-	if d.read != nil {
-		d.read[d.pathOf(key)] = struct{}{}
+	if _, isWithheld := value.(withheld); isWithheld {
+		return nil, fmt.Errorf("%s: %w", d.pathOf(key), errWithheld)
 	}
 	return value, nil
 }
 
 func (d Data) pathOf(key string) string {
-	if d.path == "" {
+	return keyPath(d.path, key)
+}
+
+// keyPath returns the full path of key in the table at path, which is empty
+// for the document itself.
+func keyPath(path string, key string) string {
+	if path == "" {
 		return key
 	}
-	return d.path + "." + key
-}
-
-// checkAllRead returns ErrUnknownKey naming, in order, every key that no
-// accessor was asked for. A table that was read, alone or in an array, has its
-// own keys checked; one that wasn't is named as a whole.
-func (d Data) checkAllRead() error {
-	unread := d.unread()
-	if len(unread) == 0 {
-		return nil
-	}
-	return fmt.Errorf("%s: %w", strings.Join(unread, ", "), ErrUnknownKey)
-}
-
-func (d Data) unread() []string {
-	keys := make([]string, 0, len(d.values))
-	for key := range d.values {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-
-	var unread []string
-	for _, key := range keys {
-		path := d.pathOf(key)
-		if _, wasRead := d.read[path]; !wasRead {
-			unread = append(unread, path)
-			continue
-		}
-		unread = append(unread, d.unreadWithin(path, d.values[key])...)
-	}
-	return unread
-}
-
-// unreadWithin returns the unread keys inside a value that was read: those of
-// a table, or of each table in an array.
-func (d Data) unreadWithin(path string, value any) []string {
-	switch v := value.(type) {
-	case map[string]any:
-		return d.child(path, v).unread()
-	case []any:
-		var unread []string
-		for i, element := range v {
-			unread = append(unread, d.unreadWithin(elementPath(path, i), element)...)
-		}
-		return unread
-	default:
-		return nil
-	}
+	return path + "." + key
 }

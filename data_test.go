@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -568,4 +569,18 @@ func TestParseKeyReturnsReadsErrorWithoutCallingParse(t *testing.T) {
 	if want := "port: missing key"; err.Error() != want {
 		t.Fatalf("ParseKey() error = %q, want %q", err, want)
 	}
+}
+
+func TestOneDataCanBeReadFromSeveralGoroutinesAtOnce(t *testing.T) {
+	data := mustData(t, "name = \"example\"\n")
+
+	var readers sync.WaitGroup
+	for range 8 {
+		readers.Go(func() {
+			if _, err := data.String("name"); err != nil {
+				t.Errorf("String() error = %v", err)
+			}
+		})
+	}
+	readers.Wait()
 }

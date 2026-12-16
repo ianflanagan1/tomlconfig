@@ -160,3 +160,101 @@ func TestAnArrayOfTablesWhoseEveryKeyIsReadIsAccepted(t *testing.T) {
 		t.Fatalf("Parse() = %q, want hosts a and b", got)
 	}
 }
+
+// parsePortOrDefault reads port, which is optional: only its absence gives
+// the default.
+func parsePortOrDefault(data tomlconfig.Data) (int, error) {
+	port, err := data.Int("port")
+	if errors.Is(err, tomlconfig.ErrMissingKey) {
+		return 80, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return port, nil
+}
+
+func TestAnOptionalKeyThatIsPresentCountsAsRead(t *testing.T) {
+	got, err := tomlconfig.Parse("port = 8080\n", parsePortOrDefault)
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	if got != 8080 {
+		t.Fatalf("Parse() = %d, want %d", got, 8080)
+	}
+}
+
+// parseCertificate reads certificate only when mode is "tls".
+func parseCertificate(data tomlconfig.Data) (string, error) {
+	mode, err := data.String("mode")
+	if err != nil {
+		return "", err
+	}
+	if mode != "tls" {
+		return "", nil
+	}
+	certificate, err := data.String("certificate")
+	if err != nil {
+		return "", err
+	}
+	return certificate, nil
+}
+
+func TestAKeyReadOnlyWhenAnotherCallsForItIsUnknownOtherwise(t *testing.T) {
+	if _, err := tomlconfig.Parse("mode = \"tls\"\ncertificate = \"c\"\n", parseCertificate); err != nil {
+		t.Fatalf("Parse() error = %v, want certificate accepted when mode is tls", err)
+	}
+
+	_, err := tomlconfig.Parse("mode = \"plain\"\ncertificate = \"c\"\n", parseCertificate)
+	if !errors.Is(err, tomlconfig.ErrUnknownKey) {
+		t.Fatalf("Parse() error = %v, want errors.Is(_, ErrUnknownKey)", err)
+	}
+	if !strings.Contains(err.Error(), "certificate: unknown key") {
+		t.Fatalf("Parse() error = %q, want it to name certificate", err)
+	}
+}
+
+func TestAKeyWhoseReadErrorTheParseFuncDropsIsUnknown(t *testing.T) {
+	parseDroppingErrors := func(data tomlconfig.Data) (int, error) {
+		port, err := data.Int("port")
+		if err != nil {
+			return 80, nil
+		}
+		return port, nil
+	}
+
+	_, err := tomlconfig.Parse("port = 8080\n", parseDroppingErrors)
+	if !errors.Is(err, tomlconfig.ErrUnknownKey) {
+		t.Fatalf("Parse() error = %v, want errors.Is(_, ErrUnknownKey)", err)
+	}
+}
+
+func TestUnknownKeysInATableInsideAnArrayOfTablesAreNamedByTheirFullPath(t *testing.T) {
+	parsePorts := func(data tomlconfig.Data) ([]int, error) {
+		servers, err := data.Tables("servers")
+		if err != nil {
+			return nil, err
+		}
+		ports := make([]int, 0, len(servers))
+		for _, server := range servers {
+			listen, err := server.Table("listen")
+			if err != nil {
+				return nil, err
+			}
+			port, err := listen.Int("port")
+			if err != nil {
+				return nil, err
+			}
+			ports = append(ports, port)
+		}
+		return ports, nil
+	}
+
+	_, err := tomlconfig.Parse("[[servers]]\nlisten = { port = 1, prot = 2 }\n[[servers]]\nlisten = { port = 3, prto = 4 }\n", parsePorts)
+	if !errors.Is(err, tomlconfig.ErrUnknownKey) {
+		t.Fatalf("Parse() error = %v, want errors.Is(_, ErrUnknownKey)", err)
+	}
+	if want := "servers[0].listen.prot, servers[1].listen.prto: unknown key"; !strings.Contains(err.Error(), want) {
+		t.Fatalf("Parse() error = %q, want it to contain %q", err, want)
+	}
+}

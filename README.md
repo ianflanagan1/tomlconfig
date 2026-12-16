@@ -102,11 +102,23 @@ file named after the program, use [appconfig](https://github.com/ianflanagan1/ap
 ## Decoding and validation
 
 `tomlconfig.Parse` decodes the text once and hands the result to the parse
-function. `Data` records every key the parser reads. After the parser succeeds,
-`Parse` returns an error matching `tomlconfig.ErrUnknownKey` that names every
-key in the file the parser never read, such as `server.prot: unknown key`, so
-misspelt and stale keys are caught. A table the parser never opened is named as
-a whole. The application remains responsible for required values, ranges, valid
+function. After the parser succeeds, `Parse` returns an error matching
+`tomlconfig.ErrUnknownKey` that names every key in the file the parser never
+read, such as `server.prot: unknown key`, so misspelt and stale keys are caught.
+A table the parser never opened is named as a whole.
+
+To find those keys, `Parse` runs the parser again for each key, with that key's
+value withheld: if the parser still succeeds, it never read the key. `Data`
+itself records nothing, so reading one changes nothing. This asks two things of
+a parser:
+
+- It returns the same for the same `Data` and changes nothing outside itself,
+  because it runs several times.
+- It returns every error an accessor gives it, apart from an `ErrMissingKey` it
+  has a default for. If it drops another error, such as by using a default for
+  any error at all, the key is rejected as unknown.
+
+The application remains responsible for required values, ranges, valid
 combinations, and application-specific defaults.
 
 ## Developing
