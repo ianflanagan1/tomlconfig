@@ -25,14 +25,12 @@ Run each as `devbox run -- task <name>`:
 
 ## Tools and layout
 
-The tasks and linter settings come from go-preset-ianf-strict-2
-(`~/projects/go/presets/ianf-strict-2`): each task in `Taskfile.yml` runs the
-preset's task of the same name from its `Taskfile.project.yml`, and golangci-lint
-reads the preset's `.config/.golangci.yml`. Change a check there, not here.
-
-`devbox.json` pins this project's own tools rather than including the preset's
-`plugin.json`. Its `GOTOOLCHAIN` must match the one in that `plugin.json`, which
-`lint` checks, so change it here whenever the preset's changes.
+The tools, tasks and linter settings come from go-preset-ianf-strict-2
+(`~/projects/go/presets/ianf-strict-2`): `devbox.json` includes its
+`plugin.json`, each task in `Taskfile.yml` runs the preset's task of the same
+name from its `Taskfile.project.yml`, and golangci-lint reads the preset's
+`.config/.golangci.yml`. Change a check, or the Go toolchain pin, there, not
+here.
 
 The custom analyzers the preset runs (in `~/projects/go/custom-analyzers` and
 `~/projects/go/presets`)
