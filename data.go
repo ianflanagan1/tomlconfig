@@ -28,6 +28,10 @@ const (
 	// ErrUnknownKey is returned by Parse when the file has keys its ParseFunc
 	// never read.
 	ErrUnknownKey = sentinelError("unknown key")
+
+	// ErrOptionalKey is matched by the error Parse returns for a key that the
+	// ParseFunc reads but can do without.
+	ErrOptionalKey = sentinelError("optional key")
 )
 
 // Data is a decoded TOML document, or one of its tables, as handed to an

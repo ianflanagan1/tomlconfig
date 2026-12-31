@@ -4,8 +4,8 @@ A small Go module that turns the text of a TOML config file into an
 application's own config type. It does no I/O: the application reads the file,
 or uses [appconfig](https://github.com/ianflanagan1/appconfig), which finds and reads it.
 
-The module deliberately does **not** own application configuration schemas,
-default values, or business validation. Each importing application supplies a
+The module deliberately does **not** own application configuration schemas or
+business validation, and refuses default values: every key is required. Each importing application supplies a
 parse function that turns the decoded TOML into its own config type, checking
 it as it goes.
 
@@ -107,19 +107,24 @@ function. After the parser succeeds, `Parse` returns an error matching
 read, such as `server.prot: unknown key`, so misspelt and stale keys are caught.
 A table the parser never opened is named as a whole.
 
+`Parse` also refuses a key the parser reads but can do without, with an error
+matching `tomlconfig.ErrOptionalKey`, so a config file always shows every value in
+force. Have the parser require the key, and let the file say there is nothing to
+set, such as with `[]` or `""`. `Parse` can't see an optional key the file leaves
+out.
+
 To find those keys, `Parse` runs the parser again for each key, with that key's
-value withheld: if the parser still succeeds, it never read the key. `Data`
+value withheld, then with the key left out: if the parser still succeeds, it never
+read the key, or can do without it. `Data`
 itself records nothing, so reading one changes nothing. This asks two things of
 a parser:
 
 - It returns the same for the same `Data` and changes nothing outside itself,
   because it runs several times.
-- It returns every error an accessor gives it, apart from an `ErrMissingKey` it
-  has a default for. If it drops another error, such as by using a default for
-  any error at all, the key is rejected as unknown.
+- It returns every error an accessor gives it. If it drops one, such as by using a
+  default for any error at all, the key is rejected as unknown.
 
-The application remains responsible for required values, ranges, valid
-combinations, and application-specific defaults.
+The application remains responsible for ranges and valid combinations.
 
 ## Developing
 

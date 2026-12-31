@@ -12,11 +12,12 @@ const (
 	missingKey  = tomlconfig.ErrMissingKey
 	wrongType   = tomlconfig.ErrWrongType
 	unknownKey  = tomlconfig.ErrUnknownKey
+	optionalKey = tomlconfig.ErrOptionalKey
 	invalidDate = tomlconfig.ErrInvalidDate
 )
 
 func TestEachSentinelErrorMatchesOnlyItself(t *testing.T) {
-	sentinels := []error{missingKey, wrongType, unknownKey, invalidDate}
+	sentinels := []error{missingKey, wrongType, unknownKey, optionalKey, invalidDate}
 	for i, err := range sentinels {
 		for j, target := range sentinels {
 			if got, want := errors.Is(err, target), i == j; got != want {

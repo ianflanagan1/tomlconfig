@@ -161,8 +161,7 @@ func TestAnArrayOfTablesWhoseEveryKeyIsReadIsAccepted(t *testing.T) {
 	}
 }
 
-// parsePortOrDefault reads port, which is optional: only its absence gives
-// the default.
+// parsePortOrDefault reads port, whose absence gives a default.
 func parsePortOrDefault(data tomlconfig.Data) (int, error) {
 	port, err := data.Int("port")
 	if errors.Is(err, tomlconfig.ErrMissingKey) {
@@ -174,13 +173,36 @@ func parsePortOrDefault(data tomlconfig.Data) (int, error) {
 	return port, nil
 }
 
-func TestAnOptionalKeyThatIsPresentCountsAsRead(t *testing.T) {
-	got, err := tomlconfig.Parse("port = 8080\n", parsePortOrDefault)
-	if err != nil {
-		t.Fatalf("Parse() error = %v", err)
+func TestAKeyTheParseFuncHasADefaultForIsRefusedAsOptional(t *testing.T) {
+	_, err := tomlconfig.Parse("port = 8080\n", parsePortOrDefault)
+	if !errors.Is(err, tomlconfig.ErrOptionalKey) || errors.Is(err, tomlconfig.ErrUnknownKey) {
+		t.Fatalf("Parse() error = %v, want only errors.Is(_, ErrOptionalKey)", err)
 	}
-	if got != 8080 {
-		t.Fatalf("Parse() = %d, want %d", got, 8080)
+	if !strings.HasPrefix(err.Error(), "port: optional key") {
+		t.Fatalf("Parse() error = %q, want it to name port", err)
+	}
+}
+
+func TestAnOptionalKeyInATableInsideAnArrayIsNamedByItsFullPath(t *testing.T) {
+	parsePorts := func(data tomlconfig.Data) (int, error) {
+		servers, err := data.Tables("servers")
+		if err != nil {
+			return 0, err
+		}
+		total := 0
+		for _, server := range servers {
+			port, err := parsePortOrDefault(server)
+			if err != nil {
+				return 0, err
+			}
+			total += port
+		}
+		return total, nil
+	}
+
+	_, err := tomlconfig.Parse("[[servers]]\nport = 1\n\n[[servers]]\nport = 2\n", parsePorts)
+	if !errors.Is(err, tomlconfig.ErrOptionalKey) || !strings.HasPrefix(err.Error(), "servers[0].port, servers[1].port: ") {
+		t.Fatalf("Parse() error = %v, want optional keys servers[0].port and servers[1].port", err)
 	}
 }
 
